@@ -278,7 +278,14 @@
                                 </div>
                             </td>
 
-                            <td><span class="font-monospace">{{ cliente.cedula }}</span></td>
+                            <td>
+                                <span class="font-monospace">{{ cliente.cedula }}</span>
+                                {% if user.is_superuser or perms.sicorid_app.puede_consultar_externo or perms.sicorid_app.view_registroconsulta or perms.sicorid_app.add_registroconsulta %}
+                                <a href="{% url 'sicorid:perfil_riesgo' cliente.cedula %}" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Consultar en SICORID">
+                                    <i class="bi bi-shield-check"></i>
+                                </a>
+                                {% endif %}
+                            </td>
 
                             <td>
                                 {% if cliente.email %}

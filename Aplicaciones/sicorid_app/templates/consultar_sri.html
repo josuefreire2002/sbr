@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block title %}Consulta SRI (Catastro RUC){% endblock %}
+{% block breadcrumb %}Consulta SRI{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="text-success mb-0">
+            <i class="bi bi-building"></i> Consulta SRI (Servicio de Rentas Internas)
+        </h3>
+        <a href="{% url 'sicorid:inicio' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Volver a Búsqueda Unificada
+        </a>
+    </div>
+
+    <form method="POST" action="{% url 'sicorid:consultar_sri' %}" class="mb-4 row g-2" id="formSri">
+        {% csrf_token %}
+        <div class="col-md-5">
+            <input type="text" name="cedula_ruc" id="inputSri" value="{{ cedula_ruc|default:'' }}" 
+                   class="form-control" placeholder="Ingrese Cédula (10 dígitos) o RUC (13 dígitos)..." maxlength="13" required autofocus>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" id="btnSri" class="btn btn-success w-100 fw-bold">
+                <i class="bi bi-search"></i> Consultar SRI
+            </button>
+        </div>
+    </form>
+
+    {% if resultado %}
+        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+            <small class="text-muted"><strong>Fuente:</strong> {{ resultado.fuente|default:"Servicio de Rentas Internas" }}</small>
+            <small class="text-muted"><strong>Fecha:</strong> {{ resultado.fecha_consulta|default:"N/A" }}</small>
+        </div>
+
+        {% if resultado.status == "OK_CON_DATOS" %}
+        <div class="card shadow-sm border-success mb-4">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ resultado.nombre_oficial }}</h5>
+                <span class="badge bg-light text-success fw-bold">RUC Registrado</span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <strong>Número RUC:</strong> {{ resultado.data_completa.numeroRuc }}
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Estado del RUC:</strong>
+                                {% if resultado.data_completa.estadoContribuyenteRuc == "ACTIVO" %}
+                                    <span class="badge bg-success">ACTIVO</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ resultado.data_completa.estadoContribuyenteRuc|default:"INACTIVO" }}</span>
+                                {% endif %}
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Tipo de Contribuyente:</strong> {{ resultado.data_completa.tipoContribuyente|default:"No especifica" }}
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <strong>Obligado a Contabilidad:</strong> {{ resultado.data_completa.obligadoLlevarContabilidad|default:"NO" }}
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Agente de Retención:</strong> {{ resultado.data_completa.agenteRetencion|default:"NO" }}
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Inicio de Actividades:</strong> {{ resultado.data_completa.informacionFechasContribuyente.fechaInicioActividades|slice:":10"|default:"No registra" }}
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="mt-3 p-3 bg-light border rounded">
+                    <strong>Actividad Económica Principal:</strong><br>
+                    <span class="text-dark">{{ resultado.data_completa.actividadEconomicaPrincipal|default:"No especificada" }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% elif resultado.status == "OK_SIN_DATOS" %}
+        <div class="alert alert-secondary shadow-sm text-center py-4">
+            <i class="bi bi-file-earmark-person fs-3 text-secondary d-block mb-2"></i>
+            <h6 class="fw-bold mb-1">Sin Registros en Catastro RUC</h6>
+            <p class="mb-0 text-muted small">{{ resultado.mensaje|default:"No se encontraron registros de RUC activo en el SRI para esta identificación." }}</p>
+        </div>
+
+        {% elif resultado.status == "ERROR_TIMEOUT" %}
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-hourglass-bottom me-2"></i>
+            <strong>Tiempo de espera agotado:</strong> El portal del SRI tardó demasiado en responder.
+        </div>
+
+        {% elif resultado.status == "ERROR_NO_DISPONIBLE" %}
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-cloud-slash me-2"></i>
+            <strong>Fuente no disponible:</strong> {{ resultado.mensaje|default:"No se pudo establecer conexión con el portal del SRI." }}
+        </div>
+
+        {% else %}
+        <div class="alert alert-danger shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ resultado.mensaje|default:"Ocurrió un error al consultar el SRI." }}
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('formSri');
+    const btn = document.getElementById('btnSri');
+    if (form && btn) {
+        form.addEventListener('submit', function() {
+            if (!btn.disabled) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Buscando...';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

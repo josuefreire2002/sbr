@@ -418,6 +418,15 @@
                     <i class="bi bi-cash-stack"></i> <span class="sidebar-text">Gestor de Gastos</span>
                 </a>
 
+                {% if user.is_superuser or perms.sicorid_app.puede_consultar_externo or perms.sicorid_app.view_registroconsulta or perms.sicorid_app.add_registroconsulta %}
+                <div class="px-4 mt-2 mb-1 text-uppercase small fw-bold text-white-50 menu-category">Verificación
+                </div>
+                <a class="nav-link {% if request.resolver_match.app_name == 'sicorid' %}active{% endif %}"
+                    href="{% url 'sicorid:inicio' %}">
+                    <i class="bi bi-shield-check"></i> <span class="sidebar-text">Consultas Externas</span>
+                </a>
+                {% endif %}
+
                 {% if user.is_superuser %}
 
                 <div class="px-4 mt-2 mb-1 text-uppercase small fw-bold text-white-50 menu-category">

@@ -1,0 +1,464 @@
+{% extends 'base.html' %}
+
+{% block title %}Consultas Externas (SRI, Judicatura, Fiscalía){% endblock %}
+{% block breadcrumb %}Consultas Externas (SICORID){% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mb-4 mt-2">
+    <div class="col-lg-10">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body p-4 text-center">
+                <h3 class="fw-bold text-dark mb-2">
+                    <i class="bi bi-shield-check text-primary"></i> Consultas Externas Oficiales
+                </h3>
+                <p class="text-muted mb-4 small">
+                    Consulta individual o cruzada en portales públicos oficiales del <strong>SRI</strong>, 
+                    <strong>Consejo de la Judicatura</strong> y <strong>Fiscalía General del Estado</strong>.
+                </p>
+
+                <form action="{% url 'sicorid:inicio' %}" method="POST" class="row g-2 justify-content-center" id="formConsulta">
+                    {% csrf_token %}
+                    <div class="col-md-7 col-sm-8">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-light text-muted">
+                                <i class="bi bi-person-vcard"></i>
+                            </span>
+                            <input type="text" name="cedula" id="inputCedula" value="{{ cedula|default:'' }}"
+                                class="form-control form-control-lg border-primary"
+                                placeholder="Ingrese número de cédula (10 dígitos) o RUC (13 dígitos)..." 
+                                maxlength="13" required autofocus autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-4">
+                        <button type="submit" id="btnConsultar" class="btn btn-primary btn-lg w-100 fw-bold">
+                            <i class="bi bi-search"></i> Consultar
+                        </button>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <div class="form-check form-check-inline small text-muted">
+                            <input class="form-check-input" type="checkbox" name="forzar_refresco" id="checkForzarRefresco" value="1">
+                            <label class="form-check-label" for="checkForzarRefresco">
+                                Actualizar forzosamente desde portales oficiales (omitir caché local)
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3 pt-2 border-top text-center">
+                        <span class="text-muted small me-2">Consultas individuales:</span>
+                        <a href="{% url 'sicorid:consultar_sri' %}" class="btn btn-sm btn-outline-success me-1">
+                            <i class="bi bi-building"></i> SRI
+                        </a>
+                        <a href="{% url 'sicorid:consultar_judicatura' %}" class="btn btn-sm btn-outline-primary me-1">
+                            <i class="bi bi-balance"></i> Judicatura
+                        </a>
+                        <a href="{% url 'sicorid:consultar_fiscalia' %}" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-file-earmark-text"></i> Fiscalía
+                        </a>
+                    </div>
+                </form>
+
+                {% if error_validacion %}
+                <div class="alert alert-danger mt-3 mb-0 text-start d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-octagon-fill fs-5 me-2"></i>
+                    <div><strong>Error de Validación:</strong> {{ error_validacion }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if consulta_ejecutada and not error_validacion %}
+        <!-- Encabezado informativo del perfil -->
+        <div class="card shadow-sm border-0 mb-4 bg-white">
+            <div class="card-body p-3">
+                <div class="row align-items-center">
+                    <div class="col-md-7">
+                        <span class="badge bg-secondary mb-1">{{ tipo_identificacion|default:"IDENTIFICACIÓN" }}</span>
+                        <h4 class="fw-bold mb-1 text-dark">
+                            {{ nombre_oficial|default:"Persona Natural / Jurídica" }}
+                        </h4>
+                        <div class="text-muted small">
+                            <i class="bi bi-credit-card-2-front"></i> <strong>Número:</strong> {{ cedula }}
+                            {% if cliente_relacionado %}
+                            <span class="ms-3 badge bg-success-subtle text-success border border-success">
+                                <i class="bi bi-person-check-fill"></i> Cliente CRM #{{ cliente_relacionado.id }}: {{ cliente_relacionado.apellidos }} {{ cliente_relacionado.nombres }}
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-5 text-md-end mt-2 mt-md-0">
+                        {% if desde_bd %}
+                        <span class="badge bg-info text-dark p-2">
+                            <i class="bi bi-database-check"></i> Datos de caché local
+                        </span>
+                        <div class="small text-muted mt-1">
+                            Registrado el: {{ fecha_bd|date:"d/m/Y H:i" }}
+                        </div>
+                        {% else %}
+                        <span class="badge bg-primary p-2">
+                            <i class="bi bi-arrow-repeat"></i> Consulta en vivo
+                        </span>
+                        <div class="small text-muted mt-1">
+                            Fecha: {{ fecha_bd|date:"d/m/Y H:i" }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pestañas de las tres fuentes permitidas -->
+        <ul class="nav nav-tabs nav-fill mb-3" id="pestanasFuentes" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-bold text-success" id="sri-tab" data-bs-toggle="tab" data-bs-target="#sri" type="button" role="tab">
+                    <i class="bi bi-building"></i> SRI (Tributario)
+                    {% if res_sri %}
+                        {% if res_sri.status == "OK_CON_DATOS" %}
+                        <span class="badge bg-success ms-1">Activo</span>
+                        {% elif res_sri.status == "OK_SIN_DATOS" %}
+                        <span class="badge bg-secondary ms-1">Sin RUC</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark ms-1">Alerta</span>
+                        {% endif %}
+                    {% endif %}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-bold text-primary" id="judicatura-tab" data-bs-toggle="tab" data-bs-target="#judicatura" type="button" role="tab">
+                    <i class="bi bi-balance"></i> Función Judicial
+                    {% if res_judicatura %}
+                        {% if res_judicatura.status == "OK_CON_DATOS" %}
+                        <span class="badge bg-primary ms-1">{{ res_judicatura.data|length }}</span>
+                        {% elif res_judicatura.status == "OK_SIN_DATOS" %}
+                        <span class="badge bg-secondary ms-1">0</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark ms-1">Alerta</span>
+                        {% endif %}
+                    {% endif %}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-bold text-danger" id="fiscalia-tab" data-bs-toggle="tab" data-bs-target="#fiscalia" type="button" role="tab">
+                    <i class="bi bi-file-earmark-text"></i> Fiscalía General
+                    {% if res_fiscalia %}
+                        {% if res_fiscalia.status == "OK_CON_DATOS" %}
+                        <span class="badge bg-danger ms-1">{{ res_fiscalia.data|length }}</span>
+                        {% elif res_fiscalia.status == "OK_SIN_DATOS" %}
+                        <span class="badge bg-secondary ms-1">0</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark ms-1">Alerta</span>
+                        {% endif %}
+                    {% endif %}
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="pestanasFuentesContent">
+            <!-- 1. PESTAÑA SRI -->
+            <div class="tab-pane fade show active" id="sri" role="tabpanel">
+                {% if res_sri %}
+                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                        <small class="text-muted"><strong>Fuente:</strong> {{ res_sri.fuente|default:"Servicio de Rentas Internas" }}</small>
+                        <small class="text-muted"><strong>Fecha:</strong> {{ res_sri.fecha_consulta|default:"N/A" }}</small>
+                    </div>
+
+                    {% if res_sri.status == "OK_CON_DATOS" %}
+                    <div class="card shadow-sm border-success mb-4">
+                        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">{{ res_sri.nombre_oficial }}</h5>
+                            <span class="badge bg-light text-success fw-bold">Consulta Exitosa</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <ul class="list-group list-group-flush">
+                                        <li class="list-group-item">
+                                            <strong>Número RUC:</strong> {{ res_sri.data_completa.numeroRuc }}
+                                        </li>
+                                        <li class="list-group-item">
+                                            <strong>Estado del Contribuyente:</strong>
+                                            {% if res_sri.data_completa.estadoContribuyenteRuc == "ACTIVO" %}
+                                                <span class="badge bg-success">ACTIVO</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ res_sri.data_completa.estadoContribuyenteRuc|default:"INACTIVO" }}</span>
+                                            {% endif %}
+                                        </li>
+                                        <li class="list-group-item">
+                                            <strong>Tipo de Contribuyente:</strong> {{ res_sri.data_completa.tipoContribuyente|default:"No especifica" }}
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="col-md-6">
+                                    <ul class="list-group list-group-flush">
+                                        <li class="list-group-item">
+                                            <strong>Obligado a Contabilidad:</strong> {{ res_sri.data_completa.obligadoLlevarContabilidad|default:"NO" }}
+                                        </li>
+                                        <li class="list-group-item">
+                                            <strong>Agente de Retención:</strong> {{ res_sri.data_completa.agenteRetencion|default:"NO" }}
+                                        </li>
+                                        <li class="list-group-item">
+                                            <strong>Inicio de Actividades:</strong> {{ res_sri.data_completa.informacionFechasContribuyente.fechaInicioActividades|slice:":10"|default:"No registra" }}
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="mt-3 p-3 bg-light border rounded">
+                                <strong>Actividad Económica Principal:</strong><br>
+                                <span class="text-dark">{{ res_sri.data_completa.actividadEconomicaPrincipal|default:"No especificada" }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% elif res_sri.status == "OK_SIN_DATOS" %}
+                    <div class="alert alert-secondary shadow-sm text-center py-4">
+                        <i class="bi bi-file-earmark-person fs-3 text-secondary d-block mb-2"></i>
+                        <h6 class="fw-bold mb-1">Sin Registros en Catastro RUC</h6>
+                        <p class="mb-0 text-muted small">{{ res_sri.mensaje|default:"No se encontraron registros de RUC en el catastro del SRI para esta identificación." }}</p>
+                    </div>
+
+                    {% elif res_sri.status == "ERROR_TIMEOUT" %}
+                    <div class="alert alert-warning shadow-sm">
+                        <i class="bi bi-hourglass-bottom me-2"></i>
+                        <strong>Tiempo de espera agotado:</strong> El portal del SRI tardó demasiado en responder. Intente consultar nuevamente más tarde.
+                    </div>
+
+                    {% elif res_sri.status == "ERROR_NO_DISPONIBLE" %}
+                    <div class="alert alert-warning shadow-sm">
+                        <i class="bi bi-cloud-slash me-2"></i>
+                        <strong>Fuente no disponible:</strong> {{ res_sri.mensaje|default:"No se pudo establecer conexión con el portal del SRI." }}
+                    </div>
+
+                    {% else %}
+                    <div class="alert alert-danger shadow-sm">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ res_sri.mensaje|default:"Error al consultar el SRI." }}
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-muted p-3">No se ha realizado la consulta en el SRI.</div>
+                {% endif %}
+            </div>
+
+            <!-- 2. PESTAÑA JUDICATURA -->
+            <div class="tab-pane fade" id="judicatura" role="tabpanel">
+                {% if res_judicatura %}
+                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                        <small class="text-muted"><strong>Fuente:</strong> {{ res_judicatura.fuente|default:"Consejo de la Judicatura" }}</small>
+                        <small class="text-muted"><strong>Fecha:</strong> {{ res_judicatura.fecha_consulta|default:"N/A" }}</small>
+                    </div>
+
+                    {% if res_judicatura.status == "OK_CON_DATOS" %}
+                    {% if res_judicatura.advertencia %}
+                    <div class="alert alert-warning" role="status">{{ res_judicatura.advertencia }}</div>
+                    {% endif %}
+                    <div class="table-responsive shadow-sm border rounded bg-white mb-4">
+                        <table class="table table-bordered table-striped table-hover m-0 align-middle">
+                            <thead class="table-dark text-center">
+                                <tr>
+                                    <th style="width: 50px;">No.</th>
+                                    <th>Fecha Ingreso</th>
+                                    <th>No. Proceso / Causa</th>
+                                    <th>Acción / Infracción / Materia</th>
+                                    <th style="width: 130px;">Detalles</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for proceso in res_judicatura.data %}
+                                <tr>
+                                    <td class="text-center fw-bold">{{ forloop.counter }}</td>
+                                    <td class="text-center">{{ proceso.fecha_ingreso }}</td>
+                                    <td class="text-center font-monospace">{{ proceso.no_proceso }}</td>
+                                    <td>{{ proceso.accion_infraccion }}</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-jud-{{ forloop.counter }}">
+                                            <i class="bi bi-folder2-open"></i> Ver
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Modales de incidentes -->
+                    {% for proceso in res_judicatura.data %}
+                    <div class="modal fade" id="modal-jud-{{ forloop.counter }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-xl modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-header bg-dark text-white">
+                                    <h6 class="modal-title">Causa No: {{ proceso.no_proceso }} | {{ proceso.accion_infraccion }}</h6>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                </div>
+                                <div class="modal-body bg-light">
+                                    <div class="mb-3 small text-muted">
+                                        <strong>Fecha de Ingreso:</strong> {{ proceso.fecha_ingreso }}
+                                    </div>
+                                    {% for incidente in proceso.detalles_incidencias %}
+                                    <div class="card mb-3 border">
+                                        <div class="card-header bg-white small py-2">
+                                            <strong>Dependencia:</strong> {{ incidente.judicatura }} | 
+                                            <strong>Ciudad:</strong> {{ incidente.ciudad }}
+                                        </div>
+                                        <div class="card-body p-0">
+                                            <table class="table table-sm table-striped m-0 small">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>No. Incidente</th>
+                                                        <th>Fecha</th>
+                                                        <th>Actores / Ofendidos</th>
+                                                        <th>Demandados / Procesados</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr>
+                                                        <td>{{ incidente.no_incidente }}</td>
+                                                        <td>{{ incidente.fecha }}</td>
+                                                        <td>{{ incidente.actores }}</td>
+                                                        <td>{{ incidente.demandados }}</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    {% empty %}
+                                    {% if proceso.incidencias_no_disponibles %}
+                                    <div class="alert alert-warning m-2 small">No se pudieron consultar los incidentes de esta causa.</div>
+                                    {% else %}
+                                    <div class="alert alert-secondary m-2 small">No se registraron incidentes adicionales para esta causa.</div>
+                                    {% endif %}
+                                    {% endfor %}
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    {% elif res_judicatura.status == "OK_SIN_DATOS" %}
+                    <div class="alert alert-success shadow-sm text-center py-4">
+                        <i class="bi bi-check-circle-fill fs-3 text-success d-block mb-2"></i>
+                        <h6 class="fw-bold mb-1">Sin Causas Judiciales Registradas</h6>
+                        <p class="mb-0 text-muted small">{{ res_judicatura.mensaje|default:"No se encontraron procesos judiciales registrados para esta identificación." }}</p>
+                    </div>
+
+                    {% elif res_judicatura.status == "ERROR_TIMEOUT" %}
+                    <div class="alert alert-warning shadow-sm">
+                        <i class="bi bi-hourglass-bottom me-2"></i>
+                        <strong>Tiempo de espera agotado:</strong> El sistema de la Función Judicial no respondió dentro del tiempo límite.
+                    </div>
+
+                    {% elif res_judicatura.status == "ERROR_NO_DISPONIBLE" %}
+                    <div class="alert alert-warning shadow-sm">
+                        <i class="bi bi-cloud-slash me-2"></i>
+                        <strong>Fuente no disponible:</strong> {{ res_judicatura.mensaje|default:"No fue posible conectar con el sistema judicial." }}
+                    </div>
+
+                    {% else %}
+                    <div class="alert alert-danger shadow-sm">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ res_judicatura.mensaje|default:"Error al consultar la Función Judicial." }}
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-muted p-3">No se ha realizado la consulta en la Función Judicial.</div>
+                {% endif %}
+            </div>
+
+            <!-- 3. PESTAÑA FISCALÍA -->
+            <div class="tab-pane fade" id="fiscalia" role="tabpanel">
+                {% if res_fiscalia %}
+                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                        <small class="text-muted"><strong>Fuente:</strong> {{ res_fiscalia.fuente|default:"Fiscalía General del Estado" }}</small>
+                        <small class="text-muted"><strong>Fecha:</strong> {{ res_fiscalia.fecha_consulta|default:"N/A" }}</small>
+                    </div>
+
+                    {% if res_fiscalia.status == "OK_CON_DATOS" %}
+                    <div class="table-responsive shadow-sm border rounded bg-white mb-4">
+                        <table class="table table-bordered table-striped table-hover m-0 align-middle">
+                            <thead class="table-dark text-center">
+                                <tr>
+                                    <th style="width: 50px;">No.</th>
+                                    <th>Noticia / Denuncia</th>
+                                    <th>Nombres Reportados</th>
+                                    <th>Rol Informado</th>
+                                    <th>Delito Informado</th>
+                                    <th>Lugar</th>
+                                    <th>Fecha y Hora</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in res_fiscalia.data %}
+                                <tr>
+                                    <td class="text-center fw-bold">{{ forloop.counter }}</td>
+                                    <td class="font-monospace text-center">{{ item.numero_denuncia|default:"No especificado" }}</td>
+                                    <td>{{ item.nombres }}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary">{{ item.rol_estado }}</span>
+                                    </td>
+                                    <td class="fw-semibold text-danger">{{ item.delito }}</td>
+                                    <td>{{ item.lugar }}</td>
+                                    <td class="text-center small">{{ item.fecha_hora }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% elif res_fiscalia.status == "OK_SIN_DATOS" %}
+                    <div class="alert alert-success shadow-sm text-center py-4">
+                        <i class="bi bi-shield-check fs-3 text-success d-block mb-2"></i>
+                        <h6 class="fw-bold mb-1">Sin Denuncias Registradas</h6>
+                        <p class="mb-0 text-muted small">{{ res_fiscalia.mensaje|default:"No se registran noticias del delito para la cédula consultada en la Fiscalía General del Estado." }}</p>
+                    </div>
+
+                    {% elif res_fiscalia.status == "ERROR_TIMEOUT" %}
+                    <div class="alert alert-warning shadow-sm">
+                        <i class="bi bi-hourglass-bottom me-2"></i>
+                        <strong>Tiempo de espera agotado:</strong> El portal de la Fiscalía no respondió dentro del tiempo establecido.
+                    </div>
+
+                    {% elif res_fiscalia.status == "ERROR_NO_DISPONIBLE" %}
+                    <div class="alert alert-warning shadow-sm">
+                        <i class="bi bi-cloud-slash me-2"></i>
+                        <strong>Fuente no disponible:</strong> {{ res_fiscalia.mensaje|default:"No fue posible conectar con el servidor de la Fiscalía." }}
+                    </div>
+
+                    {% else %}
+                    <div class="alert alert-danger shadow-sm">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ res_fiscalia.mensaje|default:"Error al consultar la Fiscalía." }}
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-muted p-3">No se ha realizado la consulta en la Fiscalía.</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const formConsulta = document.getElementById('formConsulta');
+    const btnConsultar = document.getElementById('btnConsultar');
+    const inputCedula = document.getElementById('inputCedula');
+
+    if (formConsulta && btnConsultar) {
+        formConsulta.addEventListener('submit', function (e) {
+            const valor = (inputCedula.value || '').trim();
+            if (!valor) {
+                e.preventDefault();
+                alert("Por favor ingrese una cédula o RUC.");
+                return;
+            }
+
+            // Deshabilitar temporalmente el botón para prevenir envíos dobles
+            if (!btnConsultar.disabled) {
+                btnConsultar.disabled = true;
+                btnConsultar.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Consultando fuentes...';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

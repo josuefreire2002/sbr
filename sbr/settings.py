@@ -26,7 +26,7 @@ RECAPTCHA_PRIVATE_KEY = (os.getenv('RECAPTCHA_PRIVATE_KEY') or '').strip()
 SILENCED_SYSTEM_CHECKS = ['django_recaptcha.recaptcha_test_key_error'] # Silenciar alerta de claves de prueba
 
 # Configuración de Axes (Seguridad contra Fuerza Bruta)
-AXES_FAILURE_LIMIT = 5            # Bloquear tras 5 intentos fallidos
+AXES_FAILURE_LIMIT = 25            # Bloquear tras 25 intentos fallidos
 AXES_COOLOFF_TIME = 1             # Bloquear por 1 hora
 AXES_RESET_ON_SUCCESS = True      # Resetear contador al entrar bien
 # AXES_LOCKOUT_TEMPLATE = 'lockout.html'  # Opcional
@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'Aplicaciones.sbr_app',
     'Aplicaciones.pag_web',
     'Aplicaciones.sbr_gestor',
+    'Aplicaciones.sicorid_app',
 ]
 
 MIDDLEWARE = [
@@ -116,7 +117,7 @@ WSGI_APPLICATION = 'sbr.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR /'db.sqlite3',
+        'NAME': BASE_DIR /'sbr_db.sqlite3',
     }
 }
 
@@ -165,8 +166,9 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 # Configuración de Login
-LOGIN_REDIRECT_URL = '/'  # A donde va al iniciar sesión (área de gestión)
-LOGOUT_REDIRECT_URL = 'login'     # A donde va al salir
+LOGIN_URL = 'inicio_login'        # Página de login al inicio de la app ("/")
+LOGIN_REDIRECT_URL = 'dashboard'  # A donde va al iniciar sesión ("/portal/")
+LOGOUT_REDIRECT_URL = 'inicio_login'  # A donde va al salir ("/")
 
 # Gestión de Sesiones (Seguridad 4.1)
 SESSION_COOKIE_AGE = 900        # 15 minutos (en segundos)
@@ -197,7 +199,7 @@ JAZZMIN_SETTINGS = {
         # Botón para ir al inicio (la parte pública)
         {
             "name": "Ir al Dashboard",  # Texto del botón
-            "url": "/",                 # La ruta (puede ser "/" o el nombre de la url como 'dashboard')
+            "url": "/portal/",          # La ruta al dashboard de gestión
             "new_window": True,         # ¿Abrir en nueva pestaña? (True/False)
             "icon": "fas fa-home",      # Icono de FontAwesome
             "permissions": ["auth.view_user"], # Solo mostrar a quien tenga permiso (opcional)

@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block title %}Consulta Fiscalía General del Estado{% endblock %}
+{% block breadcrumb %}Consulta Fiscalía{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="text-danger mb-0">
+            <i class="bi bi-file-earmark-text"></i> Consulta Fiscalía General del Estado
+        </h3>
+        <a href="{% url 'sicorid:inicio' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Volver a Búsqueda Unificada
+        </a>
+    </div>
+
+    <!-- Aviso Legal -->
+    <div class="alert alert-warning border-warning small mb-4 shadow-sm" role="alert">
+        <i class="bi bi-info-circle-fill me-2 text-warning"></i>
+        <strong>Aviso Legal:</strong> Constar en un registro o noticia del delito no equivale a una sentencia condenatoria ni determina culpabilidad o responsabilidad penal. Los datos son referenciales.
+    </div>
+
+    <form method="POST" action="{% url 'sicorid:consultar_fiscalia' %}" class="mb-4 row g-2" id="formFiscalia">
+        {% csrf_token %}
+        <div class="col-md-4">
+            <input type="text" name="cedula" id="inputCedulaFisc" value="{{ cedula|default:'' }}" 
+                   class="form-control" placeholder="Ingrese cédula (10 dígitos)..." maxlength="10" required autofocus>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" id="btnFiscalia" class="btn btn-danger w-100 fw-bold">
+                <i class="bi bi-search"></i> Consultar
+            </button>
+        </div>
+    </form>
+
+    {% if resultado %}
+        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+            <small class="text-muted"><strong>Fuente:</strong> {{ resultado.fuente|default:"Fiscalía General del Estado" }}</small>
+            <small class="text-muted"><strong>Fecha:</strong> {{ resultado.fecha_consulta|default:"N/A" }}</small>
+        </div>
+
+        {% if resultado.status == "OK_CON_DATOS" %}
+        <div class="card mb-4 shadow-sm border-0">
+            <div class="card-header bg-dark text-white">
+                <strong>Noticias del Delito Registradas ({{ resultado.data|length }})</strong>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped table-hover m-0 align-middle">
+                    <thead class="table-dark text-center">
+                        <tr>
+                            <th style="width: 50px;">No.</th>
+                            <th>No. Denuncia</th>
+                            <th>Nombres Reportados</th>
+                            <th>Rol Informado</th>
+                            <th>Delito Informado</th>
+                            <th>Lugar</th>
+                            <th>Fecha/Hora</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in resultado.data %}
+                        <tr>
+                            <td class="text-center fw-bold">{{ forloop.counter }}</td>
+                            <td class="text-center font-monospace">{{ item.numero_denuncia|default:"No especificado" }}</td>
+                            <td>{{ item.nombres }}</td>
+                            <td class="text-center">
+                                <span class="badge bg-secondary">{{ item.rol_estado }}</span>
+                            </td>
+                            <td class="text-danger fw-semibold">{{ item.delito }}</td>
+                            <td>{{ item.lugar }}</td>
+                            <td class="text-center small">{{ item.fecha_hora }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% elif resultado.status == "OK_SIN_DATOS" %}
+        <div class="alert alert-success shadow-sm text-center py-4">
+            <i class="bi bi-shield-check fs-3 text-success d-block mb-2"></i>
+            <h6 class="fw-bold mb-1">Sin Registros en Fiscalía</h6>
+            <p class="mb-0 text-muted small">{{ resultado.mensaje|default:"No se registran noticias del delito para la cédula consultada." }}</p>
+        </div>
+
+        {% elif resultado.status == "ERROR_TIMEOUT" %}
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-hourglass-bottom me-2"></i>
+            <strong>Tiempo de espera agotado:</strong> El portal de la Fiscalía tardó demasiado en responder.
+        </div>
+
+        {% elif resultado.status == "ERROR_NO_DISPONIBLE" %}
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-cloud-slash me-2"></i>
+            <strong>Fuente no disponible:</strong> {{ resultado.mensaje|default:"No se pudo establecer conexión con el portal de la Fiscalía." }}
+        </div>
+
+        {% else %}
+        <div class="alert alert-danger shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ resultado.mensaje|default:"Ocurrió un error al consultar Fiscalía." }}
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('formFiscalia');
+    const btn = document.getElementById('btnFiscalia');
+    if (form && btn) {
+        form.addEventListener('submit', function() {
+            if (!btn.disabled) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Buscando...';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -53,6 +53,11 @@
                             <div class="vr d-none d-lg-block mx-1" style="height: 24px;"></div>
 
                             <!-- Primary actions -->
+                            {% if user.is_superuser or perms.sicorid_app.puede_consultar_externo or perms.sicorid_app.view_registroconsulta or perms.sicorid_app.add_registroconsulta %}
+                            <a href="{% url 'sicorid:perfil_riesgo' contrato.cliente.cedula %}" class="btn btn-outline-info" title="Consultar antecedentes y catastro en SICORID">
+                                <i class="bi bi-shield-check"></i> SICORID
+                            </a>
+                            {% endif %}
                             <a href="{% url 'preview_contrato_pdf' contrato.id %}" class="btn btn-outline-primary">
                                 <i class="bi bi-file-earmark-pdf"></i> Contrato (PDF)
                             </a>

@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% block title %}Consulta Función Judicial (Consejo de la Judicatura){% endblock %}
+{% block breadcrumb %}Función Judicial{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="text-primary mb-0">
+            <i class="bi bi-balance"></i> Consulta Función Judicial
+        </h3>
+        <a href="{% url 'sicorid:inicio' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Volver a Búsqueda Unificada
+        </a>
+    </div>
+
+    <!-- Aviso Legal -->
+    <div class="alert alert-warning border-warning small mb-4 shadow-sm" role="alert">
+        <i class="bi bi-info-circle-fill me-2 text-warning"></i>
+        <strong>Aviso Legal:</strong> Constar en un proceso judicial no equivale a una sentencia condenatoria ni determina culpabilidad o responsabilidad legal. La información es de carácter público y referencial.
+    </div>
+
+    <form method="POST" action="{% url 'sicorid:consultar_judicatura' %}" class="mb-4 row g-2" id="formJudicatura">
+        {% csrf_token %}
+        <div class="col-md-4">
+            <input type="text" name="cedula" id="inputCedulaJud" value="{{ cedula|default:'' }}" 
+                   class="form-control" placeholder="Ingrese cédula (10 dígitos)..." maxlength="10" required autofocus>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" id="btnJudicatura" class="btn btn-primary w-100 fw-bold">
+                <i class="bi bi-search"></i> Buscar Causas
+            </button>
+        </div>
+    </form>
+
+    {% if resultado %}
+        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+            <small class="text-muted"><strong>Fuente:</strong> {{ resultado.fuente|default:"Consejo de la Judicatura" }}</small>
+            <small class="text-muted"><strong>Fecha:</strong> {{ resultado.fecha_consulta|default:"N/A" }}</small>
+        </div>
+
+        {% if resultado.status == "OK_CON_DATOS" %}
+        {% if resultado.advertencia %}
+        <div class="alert alert-warning" role="status">{{ resultado.advertencia }}</div>
+        {% endif %}
+        <div class="table-responsive shadow-sm border rounded bg-white mb-4">
+            <table class="table table-bordered table-striped table-hover m-0 align-middle">
+                <thead class="table-dark text-center">
+                    <tr>
+                        <th style="width: 50px;">No.</th>
+                        <th>Fecha Ingreso</th>
+                        <th>No. Proceso / Causa</th>
+                        <th>Acción / Infracción / Materia</th>
+                        <th style="width: 130px;">Detalles</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for proceso in resultado.data %}
+                    <tr>
+                        <td class="text-center fw-bold">{{ forloop.counter }}</td>
+                        <td class="text-center">{{ proceso.fecha_ingreso }}</td>
+                        <td class="text-center font-monospace">{{ proceso.no_proceso }}</td>
+                        <td>{{ proceso.accion_infraccion }}</td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-jud-ind-{{ forloop.counter }}">
+                                <i class="bi bi-folder2-open"></i> Ver
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Modales de incidentes -->
+        {% for proceso in resultado.data %}
+        <div class="modal fade" id="modal-jud-ind-{{ forloop.counter }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-dark text-white">
+                        <h6 class="modal-title">Causa No: {{ proceso.no_proceso }} | {{ proceso.accion_infraccion }}</h6>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body bg-light">
+                        <div class="mb-3 small text-muted">
+                            <strong>Fecha de Ingreso:</strong> {{ proceso.fecha_ingreso }}
+                        </div>
+                        {% for incidente in proceso.detalles_incidencias %}
+                        <div class="card mb-3 border">
+                            <div class="card-header bg-white small py-2">
+                                <strong>Dependencia:</strong> {{ incidente.judicatura }} | 
+                                <strong>Ciudad:</strong> {{ incidente.ciudad }}
+                            </div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-striped m-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>No. Incidente</th>
+                                            <th>Fecha</th>
+                                            <th>Actores / Ofendidos</th>
+                                            <th>Demandados / Procesados</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>{{ incidente.no_incidente }}</td>
+                                            <td>{{ incidente.fecha }}</td>
+                                            <td>{{ incidente.actores }}</td>
+                                            <td>{{ incidente.demandados }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {% empty %}
+                        {% if proceso.incidencias_no_disponibles %}
+                        <div class="alert alert-warning m-2 small">No se pudieron consultar los incidentes de esta causa.</div>
+                        {% else %}
+                        <div class="alert alert-secondary m-2 small">No se registraron incidentes adicionales para esta causa.</div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        {% elif resultado.status == "OK_SIN_DATOS" %}
+        <div class="alert alert-success shadow-sm text-center py-4">
+            <i class="bi bi-check-circle-fill fs-3 text-success d-block mb-2"></i>
+            <h6 class="fw-bold mb-1">Sin Causas Judiciales Registradas</h6>
+            <p class="mb-0 text-muted small">{{ resultado.mensaje|default:"No se encontraron causas judiciales registradas para esta identificación." }}</p>
+        </div>
+
+        {% elif resultado.status == "ERROR_TIMEOUT" %}
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-hourglass-bottom me-2"></i>
+            <strong>Tiempo de espera agotado:</strong> El sistema de la Función Judicial tardó demasiado en responder.
+        </div>
+
+        {% elif resultado.status == "ERROR_NO_DISPONIBLE" %}
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-cloud-slash me-2"></i>
+            <strong>Fuente no disponible:</strong> {{ resultado.mensaje|default:"No se pudo establecer conexión con el sistema judicial." }}
+        </div>
+
+        {% else %}
+        <div class="alert alert-danger shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ resultado.mensaje|default:"Ocurrió un error al consultar la Función Judicial." }}
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('formJudicatura');
+    const btn = document.getElementById('btnJudicatura');
+    if (form && btn) {
+        form.addEventListener('submit', function() {
+            if (!btn.disabled) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Buscando...';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

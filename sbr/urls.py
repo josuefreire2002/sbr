@@ -10,15 +10,19 @@ urlpatterns = [
     # Panel de Administración (Ruta Ofuscada)
     path(os.getenv('ADMIN_URL', 'panel_gestion_seguro/'), admin.site.urls),
 
+    # Inicio de la aplicación: Login para acceder al portal de gestión
+    path('', LoginView.as_view(redirect_authenticated_user=True), name='inicio_login'),
+
     # Sistema de Autenticación (Login/Logout estándar de Django)
     path('accounts/', include('django.contrib.auth.urls')),
 
     # Página Web Pública (Landing Page)
-    path('', include('Aplicaciones.pag_web.urls')),
+    path('web/', include('Aplicaciones.pag_web.urls')),
     
     # Sistema de Gestión Interna (sbr_app) - Requiere autenticación
     path('portal/', include('Aplicaciones.sbr_app.urls')), 
     path('gestor/', include('Aplicaciones.sbr_gestor.urls')), 
+    path('sicorid/', include('Aplicaciones.sicorid_app.urls')), 
 ]
 
 # Configuración para servir archivos subidos (Fotos recibos y PDFs) en modo DEBUG
